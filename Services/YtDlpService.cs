@@ -54,8 +54,10 @@ public class YtDlpService : IDisposable
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("taiVideo/1.0");
     }
 
+    public string DenoPath => Path.Combine(_appDataDir, "deno.exe");
+
     /// <summary>
-    /// Kiểm tra và tải yt-dlp.exe + ffmpeg.exe nếu chưa có.
+    /// Kiểm tra và tải yt-dlp.exe, ffmpeg.exe và deno.exe nếu chưa có.
     /// Gọi khi app khởi động lần đầu.
     /// </summary>
     public async Task EnsureDependenciesAsync(CancellationToken ct = default)
@@ -76,6 +78,14 @@ public class YtDlpService : IDisposable
             LogOutput?.Invoke("✅ Đã tải ffmpeg.exe thành công!");
         }
 
+        if (!File.Exists(DenoPath))
+        {
+            StatusChanged?.Invoke("Đang tải Deno (JS Runtime)...");
+            LogOutput?.Invoke("⬇ Đang tải Deno (JS Runtime cho Youtube)...");
+            await DownloadDenoAsync(ct);
+            LogOutput?.Invoke("✅ Đã tải Deno thành công!");
+        }
+
         StatusChanged?.Invoke("Sẵn sàng");
     }
 
@@ -84,7 +94,7 @@ public class YtDlpService : IDisposable
     /// </summary>
     public bool AreDependenciesReady()
     {
-        return File.Exists(YtDlpPath) && File.Exists(FfmpegPath);
+        return File.Exists(YtDlpPath) && File.Exists(FfmpegPath) && File.Exists(DenoPath);
     }
 
     /// <summary>
@@ -138,6 +148,44 @@ public class YtDlpService : IDisposable
     }
 
     /// <summary>
+    /// Tải Deno từ GitHub, giải nén lấy deno.exe.
+    /// </summary>
+    private async Task DownloadDenoAsync(CancellationToken ct)
+    {
+        const string url = "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip";
+        string zipPath = Path.Combine(_appDataDir, "deno.zip");
+
+        try
+        {
+            await DownloadFileAsync(url, zipPath, "deno.zip", ct);
+
+            StatusChanged?.Invoke("Đang giải nén Deno...");
+            LogOutput?.Invoke("📦 Đang giải nén Deno...");
+
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    string name = entry.Name.ToLowerInvariant();
+                    if (name == "deno.exe")
+                    {
+                        string destPath = Path.Combine(_appDataDir, entry.Name);
+                        entry.ExtractToFile(destPath, overwrite: true);
+                        LogOutput?.Invoke($"  ✅ Đã giải nén: {entry.Name}");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (File.Exists(zipPath))
+            {
+                try { File.Delete(zipPath); } catch { }
+            }
+        }
+    }
+
+    /// <summary>
     /// Tải file từ URL với progress tracking.
     /// </summary>
     private async Task DownloadFileAsync(string url, string destPath, string displayName, CancellationToken ct)
@@ -174,7 +222,7 @@ public class YtDlpService : IDisposable
     /// </summary>
     public async Task<VideoInfo?> GetVideoInfoAsync(string url, CancellationToken ct = default)
     {
-        var args = $"--dump-json --no-download \"{url}\"";
+        var args = $"--js-runtimes \"deno:{DenoPath}\" --dump-json --no-download \"{url}\"";
         string output = "";
         string errorOutput = "";
 
@@ -388,6 +436,12 @@ public class YtDlpService : IDisposable
         // Không ghi đè file đã có
         args.Add("--no-overwrites");
 
+        // JS Runtime
+        args.Add($"--js-runtimes \"deno:{DenoPath}\"");
+
+        // Tắt cảnh báo để log UI sạch hơn
+        args.Add("--no-warnings");
+
         switch (task.Format)
         {
             case DownloadFormat.MP3:
@@ -482,7 +536,7 @@ public class YtDlpService : IDisposable
 
         // Parse percent
         var percentMatch = Regex.Match(line, @"([\d.]+)%");
-        if (percentMatch.Success && double.TryParse(percentMatch.Groups[1].Value, out double percent))
+        if (percentMatch.Success && double.TryParse(percentMatch.Groups[1].Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double percent))
         {
             // Parse speed
             string speed = "";

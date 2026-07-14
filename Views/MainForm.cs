@@ -262,7 +262,11 @@ public partial class MainForm : Form
             return;
         }
 
-        progressBar.Value = (int)percent;
+        int p = (int)percent;
+        if (p < 0) p = 0;
+        if (p > 100) p = 100;
+
+        progressBar.Value = p;
         
         string text = $"{percent:F1}%";
         if (!string.IsNullOrEmpty(speed)) text += $" | Tốc độ: {speed}";
@@ -352,13 +356,25 @@ public partial class MainForm : Form
 
         // Sau khi hoàn thành hoặc lỗi
         _isDownloading = false;
-        btnDownload.Text = "⬇ Tải Video";
-        btnDownload.BackColor = Color.FromArgb(13, 110, 253); // Blue
+        btnDownload.Text = "⬇ Tải Video Ngay";
+        btnDownload.BackColor = Color.FromArgb(88, 101, 242); // Trả về màu Discord Blurple
         EnableInputs(true);
         
         if (_controller.CurrentTask.Status == DownloadStatus.Completed)
         {
+            progressBar.Value = 100;
+            lblProgressText.Text = "100% | Hoàn tất!";
             MessageBox.Show("Tải hoàn tất!", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        else if (_controller.CurrentTask.Status == DownloadStatus.Cancelled)
+        {
+            progressBar.Value = 0;
+            lblProgressText.Text = "Đã hủy tải.";
+        }
+        else
+        {
+            progressBar.Value = 0;
+            lblProgressText.Text = "Tải thất bại.";
         }
     }
 

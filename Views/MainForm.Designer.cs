@@ -234,6 +234,7 @@ partial class MainForm
         
         // MainForm
         this.BackColor = bgDark;
+        this.MinimumSize = new Size(800, 650);
         this.Controls.Add(this.lblUrl);
         this.Controls.Add(this.txtUrl);
         this.Controls.Add(this.lblPlatformBadge);
