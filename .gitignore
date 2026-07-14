@@ -1,0 +1,29 @@
+# Thư mục build và publish của .NET
+bin/
+obj/
+
+# Các thư mục cấu hình và cache của IDE (Visual Studio, VS Code, Rider)
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# File nén (nếu yt-dlp tải về để tạm)
+*.zip
+
+# Bỏ qua các file exe được biên dịch
+*.exe
+*.dll
+*.pdb
+
+# Tuy nhiên không bỏ qua source code và các file gốc
+!src/**/*.exe
+!src/**/*.dll
+
+# Bỏ qua cache của yt-dlp nếu app có sinh ra (ví dụ thư mục tmp)
+tmp/
+temp/
+logs/
+*.log
