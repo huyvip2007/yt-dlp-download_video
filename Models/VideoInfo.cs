@@ -25,6 +25,9 @@ public class VideoInfo
 
     /// <summary>Danh sách các định dạng có sẵn</summary>
     public List<FormatOption> AvailableFormats { get; set; } = new();
+
+    /// <summary>Là playlist hay không (dùng cho yt-dlp)</summary>
+    public bool IsPlaylist { get; set; } = false;
 }
 
 /// <summary>

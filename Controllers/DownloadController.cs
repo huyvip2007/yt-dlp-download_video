@@ -15,6 +15,7 @@ public class DownloadController
 
     public event Action<PlatformInfo>? OnPlatformDetected;
     public event Action<VideoInfo?>? OnVideoInfoFetched;
+    public event Action<List<PlaylistItem>?>? OnPlaylistInfoFetched;
     public event Action<string>? OnError;
 
     public DownloadController(YtDlpService ytDlpService, PlatformDetector platformDetector)
@@ -28,7 +29,7 @@ public class DownloadController
     /// Xử lý khi user dán URL vào textbox.
     /// Nhận diện nền tảng và tự động fetch thông tin video.
     /// </summary>
-    public async Task HandleUrlPastedAsync(string url)
+    public async Task HandleUrlPastedAsync(string url, string rawCookie = "")
     {
         if (string.IsNullOrWhiteSpace(url)) return;
 
@@ -42,24 +43,41 @@ public class DownloadController
         // Nếu chưa tải xong yt-dlp, không fetch info được
         if (!_ytDlpService.AreDependenciesReady()) return;
 
-        // 2. Lấy thông tin video
-        try
+        // 2. Kiểm tra có phải playlist không
+        if (platform.IsPlaylist)
         {
-            var info = await _ytDlpService.GetVideoInfoAsync(url);
-            CurrentTask.VideoInfo = info;
-            OnVideoInfoFetched?.Invoke(info);
+            try
+            {
+                var items = await _ytDlpService.GetPlaylistEntriesAsync(url, rawCookie);
+                OnPlaylistInfoFetched?.Invoke(items);
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke($"Lỗi lấy playlist: {ex.Message}");
+                OnPlaylistInfoFetched?.Invoke(null);
+            }
         }
-        catch (Exception ex)
+        else
         {
-            OnError?.Invoke($"Không thể lấy thông tin video: {ex.Message}");
-            OnVideoInfoFetched?.Invoke(null);
+            // Lấy thông tin video đơn
+            try
+            {
+                var info = await _ytDlpService.GetVideoInfoAsync(url, rawCookie);
+                CurrentTask.VideoInfo = info;
+                OnVideoInfoFetched?.Invoke(info);
+            }
+            catch (Exception ex)
+            {
+                OnError?.Invoke($"Không thể lấy thông tin video: {ex.Message}");
+                OnVideoInfoFetched?.Invoke(null);
+            }
         }
     }
 
     /// <summary>
     /// Bắt đầu tiến trình tải.
     /// </summary>
-    public async Task StartDownloadAsync(DownloadFormat format, string quality, string outputDir)
+    public async Task StartDownloadAsync(DownloadFormat format, string quality, string outputDir, string rawCookie = "")
     {
         if (string.IsNullOrWhiteSpace(CurrentTask.Url))
         {
@@ -80,7 +98,7 @@ public class DownloadController
 
         try
         {
-            await _ytDlpService.DownloadAsync(CurrentTask);
+            await _ytDlpService.DownloadAsync(CurrentTask, rawCookie);
         }
         catch (Exception ex)
         {

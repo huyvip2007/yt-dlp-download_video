@@ -216,13 +216,109 @@ public class YtDlpService : IDisposable
         }
     }
 
+    private string PrepareCookieArgument(string url, string rawCookie)
+    {
+        if (string.IsNullOrWhiteSpace(rawCookie)) return "";
+        try
+        {
+            var uri = new Uri(url);
+            string domain = "." + uri.Host.Replace("www.", "");
+            string cookieFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp_cookies.txt");
+            
+            var lines = new List<string> { "# Netscape HTTP Cookie File", "" };
+            var parts = rawCookie.Split(';', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var part in parts)
+            {
+                var kv = part.Split(new[] { '=' }, 2);
+                if (kv.Length == 2)
+                {
+                    string name = kv[0].Trim();
+                    string value = kv[1].Trim();
+                    lines.Add($"{domain}\tTRUE\t/\tFALSE\t0\t{name}\t{value}");
+                }
+            }
+            File.WriteAllLines(cookieFile, lines);
+            return $"--cookies \"{cookieFile}\"";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// Quét các video trong 1 playlist/kênh bằng yt-dlp --flat-playlist.
+    /// </summary>
+    public async Task<List<PlaylistItem>> GetPlaylistEntriesAsync(string url, string rawCookie = "", CancellationToken ct = default)
+    {
+        string cookieArg = PrepareCookieArgument(url, rawCookie);
+        string ua = "--user-agent \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\"";
+        var items = new List<PlaylistItem>();
+        var args = $"--js-runtimes \"deno:{DenoPath}\" {cookieArg} {ua} --yes-playlist --flat-playlist --dump-json \"{url}\"";
+        
+        var psi = new ProcessStartInfo
+        {
+            FileName = YtDlpPath,
+            Arguments = args,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8
+        };
+
+        using var process = new Process { StartInfo = psi };
+        process.Start();
+
+        // Bắt error
+        string lastError = "";
+        process.ErrorDataReceived += (s, e) => 
+        {
+            if (!string.IsNullOrEmpty(e.Data)) lastError = e.Data;
+        };
+        process.BeginErrorReadLine();
+
+        using var reader = process.StandardOutput;
+        while (!reader.EndOfStream)
+        {
+            if (ct.IsCancellationRequested) break;
+            var line = await reader.ReadLineAsync();
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                string vId = root.GetProperty("id").GetString() ?? "";
+                string vUrl = root.GetProperty("url").GetString() ?? "";
+                string vTitle = root.GetProperty("title").GetString() ?? "Không rõ tiêu đề";
+                
+                if (!string.IsNullOrEmpty(vId))
+                {
+                    if (string.IsNullOrEmpty(vUrl)) vUrl = $"https://www.youtube.com/watch?v={vId}";
+                    items.Add(new PlaylistItem { Id = vId, Title = vTitle, Url = vUrl });
+                }
+            }
+            catch { }
+        }
+
+        await process.WaitForExitAsync(ct);
+        if (process.ExitCode != 0 && items.Count == 0)
+        {
+            LogOutput?.Invoke($"⚠ Lỗi tải playlist: {lastError}");
+        }
+        return items;
+    }
+
     /// <summary>
     /// Lấy thông tin video từ URL (tiêu đề, thời lượng, format...).
     /// Chạy: yt-dlp --dump-json --no-download URL
     /// </summary>
-    public async Task<VideoInfo?> GetVideoInfoAsync(string url, CancellationToken ct = default)
+    public async Task<VideoInfo?> GetVideoInfoAsync(string url, string rawCookie = "", CancellationToken ct = default)
     {
-        var args = $"--js-runtimes \"deno:{DenoPath}\" --dump-json --no-download \"{url}\"";
+        string cookieArg = PrepareCookieArgument(url, rawCookie);
+        string ua = "--user-agent \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\"";
+        var args = $"--js-runtimes \"deno:{DenoPath}\" {cookieArg} {ua} --dump-json --no-download \"{url}\"";
         string output = "";
         string errorOutput = "";
 
@@ -347,10 +443,11 @@ public class YtDlpService : IDisposable
     /// <summary>
     /// Tải video với các tùy chọn đã chọn.
     /// </summary>
-    public async Task DownloadAsync(DownloadTask task, CancellationToken ct = default)
+    public async Task DownloadAsync(DownloadTask task, string rawCookie = "", CancellationToken ct = default)
     {
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        string args = BuildDownloadArguments(task);
+        string cookieArg = PrepareCookieArgument(task.Url, rawCookie);
+        string args = BuildDownloadArguments(task) + " " + cookieArg;
 
         LogOutput?.Invoke($"▶ Bắt đầu tải: {task.Url}");
         LogOutput?.Invoke($"  Định dạng: {task.Format} | Chất lượng: {task.Quality}");
@@ -438,6 +535,9 @@ public class YtDlpService : IDisposable
 
         // JS Runtime
         args.Add($"--js-runtimes \"deno:{DenoPath}\"");
+
+        // User Agent chống Bilibili WAF
+        args.Add("--user-agent \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\"");
 
         // Tắt cảnh báo để log UI sạch hơn
         args.Add("--no-warnings");

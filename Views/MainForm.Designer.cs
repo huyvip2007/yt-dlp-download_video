@@ -39,12 +39,12 @@ partial class MainForm
         ((System.ComponentModel.ISupportInitialize)(this.picThumbnail)).BeginInit();
         this.statusStrip.SuspendLayout();
         this.SuspendLayout();
-        // Colors
-        Color bgDark = Color.FromArgb(30, 31, 34); // Discord app bg
-        Color bgCard = Color.FromArgb(43, 45, 49); // Discord card bg
-        Color accentColor = Color.FromArgb(88, 101, 242); // Discord blurple
-        Color textMain = Color.White;
-        Color textMuted = Color.FromArgb(181, 186, 193);
+        // Colors (Midnight Cyan Theme)
+        Color bgDark = Color.FromArgb(15, 23, 42); // Slate 900
+        Color bgCard = Color.FromArgb(30, 41, 59); // Slate 800
+        Color accentColor = Color.FromArgb(14, 165, 233); // Sky 500
+        Color textMain = Color.FromArgb(248, 250, 252); // Slate 50
+        Color textMuted = Color.FromArgb(148, 163, 184); // Slate 400
 
         // lblUrl
         this.lblUrl.AutoSize = true;
@@ -75,8 +75,16 @@ partial class MainForm
         this.lblPlatformBadge.Visible = false;
         this.lblPlatformBadge.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
         
+        // pnlDynamicArea
+        this.pnlDynamicArea = new System.Windows.Forms.Panel();
+        this.pnlDynamicArea.Location = new System.Drawing.Point(30, 125);
+        this.pnlDynamicArea.Name = "pnlDynamicArea";
+        this.pnlDynamicArea.Size = new System.Drawing.Size(720, 250);
+        this.pnlDynamicArea.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        this.pnlDynamicArea.BackColor = bgDark;
+        
         // pnlVideoInfo
-        this.pnlVideoInfo.Location = new System.Drawing.Point(30, 125);
+        this.pnlVideoInfo.Location = new System.Drawing.Point(0, 85);
         this.pnlVideoInfo.Name = "pnlVideoInfo";
         this.pnlVideoInfo.Size = new System.Drawing.Size(720, 80);
         this.pnlVideoInfo.BackColor = bgCard;
@@ -85,6 +93,23 @@ partial class MainForm
         this.pnlVideoInfo.Controls.Add(this.picThumbnail);
         this.pnlVideoInfo.Controls.Add(this.lblVideoTitle);
         this.pnlVideoInfo.Controls.Add(this.lblVideoDuration);
+        
+        // lvwPlaylist
+        this.lvwPlaylist = new System.Windows.Forms.ListView();
+        this.lvwPlaylist.Dock = DockStyle.Fill;
+        this.lvwPlaylist.View = View.Details;
+        this.lvwPlaylist.CheckBoxes = true;
+        this.lvwPlaylist.FullRowSelect = true;
+        this.lvwPlaylist.BackColor = bgCard;
+        this.lvwPlaylist.ForeColor = textMain;
+        this.lvwPlaylist.BorderStyle = BorderStyle.None;
+        this.lvwPlaylist.Visible = false;
+        this.lvwPlaylist.Columns.Add("Chọn", 50);
+        this.lvwPlaylist.Columns.Add("Tên video", 500);
+        this.lvwPlaylist.Columns.Add("ID", 150);
+        
+        this.pnlDynamicArea.Controls.Add(this.pnlVideoInfo);
+        this.pnlDynamicArea.Controls.Add(this.lvwPlaylist);
         
         // picThumbnail
         this.picThumbnail.Location = new System.Drawing.Point(5, 5);
@@ -111,14 +136,14 @@ partial class MainForm
         
         // lblFormat
         this.lblFormat.AutoSize = true;
-        this.lblFormat.Location = new System.Drawing.Point(30, 230);
+        this.lblFormat.Location = new System.Drawing.Point(30, 400);
         this.lblFormat.Name = "lblFormat";
         this.lblFormat.Text = "🎬 Định dạng:";
         this.lblFormat.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
         this.lblFormat.ForeColor = textMuted;
         
         // cmbFormat
-        this.cmbFormat.Location = new System.Drawing.Point(150, 227);
+        this.cmbFormat.Location = new System.Drawing.Point(150, 397);
         this.cmbFormat.Name = "cmbFormat";
         this.cmbFormat.Size = new System.Drawing.Size(160, 27);
         this.cmbFormat.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -131,33 +156,35 @@ partial class MainForm
         
         // lblQuality
         this.lblQuality.AutoSize = true;
-        this.lblQuality.Location = new System.Drawing.Point(350, 230);
+        this.lblQuality.Location = new System.Drawing.Point(325, 400);
         this.lblQuality.Name = "lblQuality";
         this.lblQuality.Text = "⭐ Chất lượng:";
         this.lblQuality.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
         this.lblQuality.ForeColor = textMuted;
         
         // cmbQuality
-        this.cmbQuality.Location = new System.Drawing.Point(470, 227);
+        this.cmbQuality.Location = new System.Drawing.Point(440, 397);
         this.cmbQuality.Name = "cmbQuality";
-        this.cmbQuality.Size = new System.Drawing.Size(160, 27);
+        this.cmbQuality.Size = new System.Drawing.Size(140, 27);
         this.cmbQuality.DropDownStyle = ComboBoxStyle.DropDownList;
         this.cmbQuality.BackColor = bgCard;
         this.cmbQuality.ForeColor = textMain;
         this.cmbQuality.FlatStyle = FlatStyle.Flat;
         this.cmbQuality.Items.AddRange(new object[] { "Best Quality" });
         this.cmbQuality.SelectedIndex = 0;
+
+
         
         // lblOutputDir
         this.lblOutputDir.AutoSize = true;
-        this.lblOutputDir.Location = new System.Drawing.Point(30, 280);
+        this.lblOutputDir.Location = new System.Drawing.Point(30, 450);
         this.lblOutputDir.Name = "lblOutputDir";
         this.lblOutputDir.Text = "📁 Lưu vào:";
         this.lblOutputDir.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
         this.lblOutputDir.ForeColor = textMuted;
         
         // txtOutputDir
-        this.txtOutputDir.Location = new System.Drawing.Point(150, 277);
+        this.txtOutputDir.Location = new System.Drawing.Point(150, 447);
         this.txtOutputDir.Name = "txtOutputDir";
         this.txtOutputDir.Size = new System.Drawing.Size(480, 29);
         this.txtOutputDir.BackColor = bgCard;
@@ -167,20 +194,20 @@ partial class MainForm
         this.txtOutputDir.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         
         // btnBrowse
-        this.btnBrowse.Location = new System.Drawing.Point(640, 276);
+        this.btnBrowse.Location = new System.Drawing.Point(640, 446);
         this.btnBrowse.Name = "btnBrowse";
         this.btnBrowse.Size = new System.Drawing.Size(110, 31);
-        this.btnBrowse.BackColor = bgCard;
+        this.btnBrowse.BackColor = Color.FromArgb(51, 65, 85); // Slate 700
         this.btnBrowse.ForeColor = textMain;
         this.btnBrowse.FlatStyle = FlatStyle.Flat;
-        this.btnBrowse.FlatAppearance.BorderColor = textMuted;
+        this.btnBrowse.FlatAppearance.BorderSize = 0;
         this.btnBrowse.Text = "Chọn...";
         this.btnBrowse.Cursor = Cursors.Hand;
         this.btnBrowse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         this.btnBrowse.Click += new System.EventHandler(this.BtnBrowse_Click);
         
         // btnDownload
-        this.btnDownload.Location = new System.Drawing.Point(30, 330);
+        this.btnDownload.Location = new System.Drawing.Point(30, 500);
         this.btnDownload.Name = "btnDownload";
         this.btnDownload.Size = new System.Drawing.Size(720, 50);
         this.btnDownload.BackColor = accentColor;
@@ -194,7 +221,7 @@ partial class MainForm
         this.btnDownload.Click += new System.EventHandler(this.BtnDownload_Click);
         
         // progressBar
-        this.progressBar.Location = new System.Drawing.Point(30, 400);
+        this.progressBar.Location = new System.Drawing.Point(30, 570);
         this.progressBar.Name = "progressBar";
         this.progressBar.Size = new System.Drawing.Size(720, 8); // Làm mỏng đi cho sang trọng
         this.progressBar.Style = ProgressBarStyle.Continuous;
@@ -202,18 +229,18 @@ partial class MainForm
         
         // lblProgressText
         this.lblProgressText.AutoSize = true;
-        this.lblProgressText.Location = new System.Drawing.Point(30, 415);
+        this.lblProgressText.Location = new System.Drawing.Point(30, 585);
         this.lblProgressText.Name = "lblProgressText";
         this.lblProgressText.Text = "Sẵn sàng...";
         this.lblProgressText.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
         this.lblProgressText.ForeColor = textMuted;
         
         // txtLog
-        this.txtLog.Location = new System.Drawing.Point(30, 445);
+        this.txtLog.Location = new System.Drawing.Point(30, 610);
         this.txtLog.Name = "txtLog";
-        this.txtLog.Size = new System.Drawing.Size(720, 120);
+        this.txtLog.Size = new System.Drawing.Size(720, 150);
         this.txtLog.BackColor = bgCard;
-        this.txtLog.ForeColor = Color.FromArgb(170, 175, 184);
+        this.txtLog.ForeColor = Color.FromArgb(125, 211, 252); // Sky 300
         this.txtLog.Font = new Font("Consolas", 9.5F);
         this.txtLog.ReadOnly = true;
         this.txtLog.BorderStyle = BorderStyle.None;
@@ -223,7 +250,7 @@ partial class MainForm
         this.statusStrip.BackColor = bgCard;
         this.statusStrip.ForeColor = textMuted;
         this.statusStrip.Items.AddRange(new ToolStripItem[] { this.lblStatus });
-        this.statusStrip.Location = new System.Drawing.Point(0, 590);
+        this.statusStrip.Location = new System.Drawing.Point(0, 781);
         this.statusStrip.Name = "statusStrip";
         this.statusStrip.Size = new System.Drawing.Size(784, 22);
         this.statusStrip.SizingGrip = false;
@@ -234,11 +261,11 @@ partial class MainForm
         
         // MainForm
         this.BackColor = bgDark;
-        this.MinimumSize = new Size(800, 650);
+        this.MinimumSize = new Size(800, 820);
         this.Controls.Add(this.lblUrl);
         this.Controls.Add(this.txtUrl);
         this.Controls.Add(this.lblPlatformBadge);
-        this.Controls.Add(this.pnlVideoInfo);
+        this.Controls.Add(this.pnlDynamicArea);
         this.Controls.Add(this.lblFormat);
         this.Controls.Add(this.cmbFormat);
         this.Controls.Add(this.lblQuality);

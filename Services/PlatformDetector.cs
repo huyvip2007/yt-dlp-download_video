@@ -153,6 +153,8 @@ public class PlatformDetector
             return GetDefaultPlatform();
         }
 
+        PlatformInfo? matchedPlatform = null;
+        
         // Tìm nền tảng khớp với domain
         foreach (var platform in KnownPlatforms)
         {
@@ -161,12 +163,39 @@ public class PlatformDetector
                 if (host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
                     host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase))
                 {
-                    return platform;
+                    matchedPlatform = platform;
+                    break;
                 }
             }
+            if (matchedPlatform != null) break;
         }
 
-        return GetDefaultPlatform();
+        if (matchedPlatform == null)
+        {
+            matchedPlatform = GetDefaultPlatform();
+        }
+
+        // Tạo bản copy để không thay đổi KnownPlatforms
+        var result = new PlatformInfo
+        {
+            Name = matchedPlatform.Name,
+            Icon = matchedPlatform.Icon,
+            BadgeColor = matchedPlatform.BadgeColor,
+            TextColor = matchedPlatform.TextColor,
+            Domains = matchedPlatform.Domains,
+            SupportsQualitySelection = matchedPlatform.SupportsQualitySelection,
+            IsAudioPlatform = matchedPlatform.IsAudioPlatform,
+            IsPlaylist = false
+        };
+
+        // Nhận diện playlist / channel
+        string lowerUrl = url.ToLowerInvariant();
+        if (lowerUrl.Contains("list=") || lowerUrl.Contains("/playlist") || lowerUrl.Contains("/channel/") || lowerUrl.Contains("/c/") || lowerUrl.Contains("/user/") || lowerUrl.Contains("space.bilibili.com"))
+        {
+            result.IsPlaylist = true;
+        }
+
+        return result;
     }
 
     /// <summary>

@@ -25,4 +25,7 @@ public class PlatformInfo
 
     /// <summary>Nền tảng chủ yếu là audio (SoundCloud...)</summary>
     public bool IsAudioPlatform { get; set; } = false;
+
+    /// <summary>URL có phải là Playlist/Kênh không</summary>
+    public bool IsPlaylist { get; set; } = false;
 }

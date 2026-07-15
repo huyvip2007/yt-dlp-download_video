@@ -36,15 +36,21 @@ public partial class MainForm : Form
     private StatusStrip statusStrip;
     private ToolStripStatusLabel lblStatus;
 
+    // Các thành phần mới cho Single Window
+    private Panel pnlDynamicArea;
+    private ListView lvwPlaylist;
+
+    private Queue<PlaylistItem>? _playlistQueue = null;
+
     public MainForm()
     {
         InitializeComponent();
         
         // Cấu hình form chính
         this.Text = "Video Downloader (yt-dlp)";
-        this.Size = new Size(800, 650);
+        this.Size = new Size(800, 820);
         this.StartPosition = FormStartPosition.CenterScreen;
-        this.BackColor = Color.FromArgb(30, 30, 30);
+        this.BackColor = Color.FromArgb(15, 23, 42); // Slate 900
         this.ForeColor = Color.White;
         this.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
         this.Icon = SystemIcons.Application;
@@ -57,6 +63,7 @@ public partial class MainForm : Form
         // Đăng ký sự kiện
         _controller.OnPlatformDetected += Controller_OnPlatformDetected;
         _controller.OnVideoInfoFetched += Controller_OnVideoInfoFetched;
+        _controller.OnPlaylistInfoFetched += Controller_OnPlaylistInfoFetched;
         _controller.OnError += Controller_OnError;
         
         _ytDlpService.ProgressChanged += YtDlpService_ProgressChanged;
@@ -140,15 +147,58 @@ public partial class MainForm : Form
             cmbFormat.Enabled = true;
         }
 
-        // Hiện loading cho video info
-        pnlVideoInfo.Visible = true;
-        lblVideoTitle.Text = "Đang lấy thông tin video...";
-        lblVideoDuration.Text = "";
-        picThumbnail.Image = null;
+        if (platform.IsPlaylist)
+        {
+            pnlVideoInfo.Visible = false;
+            lvwPlaylist.Visible = true;
+            lvwPlaylist.Items.Clear();
+            lvwPlaylist.Items.Add(new ListViewItem(new[] { "...", "Đang quét danh sách video...", "" }));
+        }
+        else
+        {
+            lvwPlaylist.Visible = false;
+            pnlVideoInfo.Visible = true;
+            lblVideoTitle.Text = "Đang lấy thông tin video...";
+            lblVideoDuration.Text = "";
+            picThumbnail.Image = null;
+        }
+
         cmbQuality.Items.Clear();
         cmbQuality.Items.Add("Đang tải...");
         cmbQuality.SelectedIndex = 0;
         cmbQuality.Enabled = false;
+    }
+
+    private void Controller_OnPlaylistInfoFetched(List<PlaylistItem>? items)
+    {
+        if (this.InvokeRequired)
+        {
+            this.Invoke(new Action(() => Controller_OnPlaylistInfoFetched(items)));
+            return;
+        }
+
+        lvwPlaylist.Items.Clear();
+        if (items == null || items.Count == 0)
+        {
+            lvwPlaylist.Items.Add(new ListViewItem(new[] { "", "Không thể quét danh sách video hoặc kênh trống.", "" }));
+            return;
+        }
+
+        foreach (var item in items)
+        {
+            var lvi = new ListViewItem(new[] { "", item.Title, item.Id });
+            lvi.Checked = true;
+            lvi.Tag = item;
+            lvwPlaylist.Items.Add(lvi);
+        }
+
+        // Cập nhật quality list mặc định cho playlist
+        cmbQuality.Items.Clear();
+        cmbQuality.Items.Add("Best Quality");
+        cmbQuality.Items.Add("1080p");
+        cmbQuality.Items.Add("720p");
+        cmbQuality.SelectedIndex = 0;
+        cmbQuality.Enabled = true;
     }
 
     private void Controller_OnVideoInfoFetched(VideoInfo? info)
@@ -298,6 +348,7 @@ public partial class MainForm : Form
 
         // Debounce simple
         txtUrl.Enabled = false;
+        _playlistQueue = null;
         await _controller.HandleUrlPastedAsync(url);
         txtUrl.Enabled = true;
     }
@@ -343,38 +394,94 @@ public partial class MainForm : Form
             quality = selectedStr.Replace("p", "");
         }
 
+        // Kiểm tra xem là tải Playlist hay tải đơn
+        if (lvwPlaylist.Visible)
+        {
+            var checkedItems = lvwPlaylist.CheckedItems;
+            if (checkedItems.Count == 0)
+            {
+                MessageBox.Show("Vui lòng chọn ít nhất 1 video để tải.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            _playlistQueue = new Queue<PlaylistItem>();
+            foreach (ListViewItem item in checkedItems)
+            {
+                if (item.Tag is PlaylistItem pi)
+                {
+                    _playlistQueue.Enqueue(pi);
+                }
+            }
+        }
+
         _isDownloading = true;
         btnDownload.Text = "⏹ Hủy Tải";
         btnDownload.BackColor = Color.FromArgb(220, 53, 69); // Red
         EnableInputs(false);
         btnDownload.Enabled = true; // Cho phép bấm để hủy
 
-        progressBar.Value = 0;
-        lblProgressText.Text = "0%";
+        bool isSuccess = true;
+        bool isCancelled = false;
 
-        await _controller.StartDownloadAsync(format, quality, txtOutputDir.Text);
+        if (_playlistQueue != null && _playlistQueue.Count > 0)
+        {
+            int total = _playlistQueue.Count;
+            int current = 1;
+
+            while (_playlistQueue.Count > 0 && _isDownloading)
+            {
+                var item = _playlistQueue.Dequeue();
+                lblStatus.Text = $"Đang tải {current}/{total}: {item.Title}";
+                
+                progressBar.Value = 0;
+                lblProgressText.Text = "0%";
+                
+                _controller.CurrentTask.Url = item.Url;
+                await _controller.StartDownloadAsync(format, quality, txtOutputDir.Text, "");
+
+                if (_controller.CurrentTask.Status == DownloadStatus.Failed)
+                {
+                    isSuccess = false;
+                }
+                if (_controller.CurrentTask.Status == DownloadStatus.Cancelled)
+                {
+                    isCancelled = true;
+                    break;
+                }
+                current++;
+            }
+        }
+        else
+        {
+            progressBar.Value = 0;
+            lblProgressText.Text = "0%";
+            await _controller.StartDownloadAsync(format, quality, txtOutputDir.Text, "");
+            
+            if (_controller.CurrentTask.Status == DownloadStatus.Failed) isSuccess = false;
+            if (_controller.CurrentTask.Status == DownloadStatus.Cancelled) isCancelled = true;
+        }
 
         // Sau khi hoàn thành hoặc lỗi
         _isDownloading = false;
         btnDownload.Text = "⬇ Tải Video Ngay";
-        btnDownload.BackColor = Color.FromArgb(88, 101, 242); // Trả về màu Discord Blurple
+        btnDownload.BackColor = Color.FromArgb(14, 165, 233); // Sky 500
         EnableInputs(true);
         
-        if (_controller.CurrentTask.Status == DownloadStatus.Completed)
+        if (isCancelled)
+        {
+            progressBar.Value = 0;
+            lblProgressText.Text = "Đã hủy tải.";
+        }
+        else if (isSuccess)
         {
             progressBar.Value = 100;
             lblProgressText.Text = "100% | Hoàn tất!";
             MessageBox.Show("Tải hoàn tất!", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-        else if (_controller.CurrentTask.Status == DownloadStatus.Cancelled)
-        {
-            progressBar.Value = 0;
-            lblProgressText.Text = "Đã hủy tải.";
-        }
         else
         {
             progressBar.Value = 0;
-            lblProgressText.Text = "Tải thất bại.";
+            lblProgressText.Text = "Tải thất bại (có một số video gặp lỗi).";
         }
     }
 
